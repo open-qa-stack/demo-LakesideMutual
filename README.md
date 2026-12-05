@@ -115,6 +115,8 @@ This repository is a fork of the original Lakeside Mutual sample application, ta
 | The `pom.xml` of the four Spring-JPA backends | Add the PostgreSQL driver at runtime. | The backends connect to PostgreSQL when started with Docker. |
 | `docker-compose.yml`, `postgres/init.sql` | Add a PostgreSQL 16 container with one database per backend, point each backend at its database, and restart a backend that fails while the database starts. | The data of the backends can be read from outside the containers, which an in-memory database does not allow. |
 
+A workflow, [start](.github/workflows/start.yml), builds every image from scratch, starts the application, checks that its frontends, its contracts and its databases answer, then stops it and removes its volumes, on every pull request.
+
 ## License
 
 This project is made available under the Eclipse Public License v 2.0. See the [LICENSE](LICENSE.md) file for the full license.

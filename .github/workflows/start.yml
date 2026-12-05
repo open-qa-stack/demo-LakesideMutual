@@ -1,0 +1,58 @@
+name: start
+
+# Builds every image from scratch, starts the whole application with its database,
+# checks that it answers, then stops it and removes its volumes.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build every image without cache
+        run: |
+          start=$(date +%s)
+          docker compose build --no-cache --pull
+          echo "Built in $(( $(date +%s) - start )) seconds."
+
+      - name: Start the application
+        run: docker compose up -d
+
+      - name: The frontends answer
+        run: |
+          for port in 3000 3010 3020; do
+            timeout 300 sh -c "until curl -sf -o /dev/null http://localhost:$port/; do sleep 5; done"
+            echo "Port $port answers."
+          done
+
+      - name: The backends serve their OpenAPI contract
+        run: |
+          total=0
+          for port in 8080 8090 8100 8110; do
+            timeout 300 sh -c "until curl -sf -o /dev/null http://localhost:$port/v3/api-docs; do sleep 5; done"
+            count=$(curl -sf http://localhost:$port/v3/api-docs | jq '[.paths[] | keys[] | select(IN("get","post","put","patch","delete"))] | length')
+            echo "Port $port: $(curl -sf http://localhost:$port/v3/api-docs | jq -r .openapi), $count operations."
+            total=$((total + count))
+          done
+          echo "$total operations in all."
+
+      - name: The databases of the backends exist
+        run: |
+          for database in customercore customerselfservice customermanagement policymanagement; do
+            docker compose exec -T postgres psql -U lakeside -d "$database" -Atc "select current_database()"
+          done
+
+      - name: Stop and remove the volumes
+        if: always()
+        run: |
+          docker compose down -v
+          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=demo-lakesidemutual)"
