@@ -22,6 +22,21 @@
 
 version: "3"
 services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      - "POSTGRES_USER=lakeside"
+      - "POSTGRES_PASSWORD=lakeside"
+    volumes:
+      - "./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,Z"
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lakeside"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   spring-boot-admin:
     build: spring-boot-admin
     image: lakesidemutual/spring-boot-admin
@@ -31,7 +46,14 @@ services:
   customer-core:
     build: customer-core
     image: lakesidemutual/customer-core
+    restart: on-failure
+    depends_on:
+      - postgres
     environment:
+      - "SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/customercore"
+      - "SPRING_DATASOURCE_USERNAME=lakeside"
+      - "SPRING_DATASOURCE_PASSWORD=lakeside"
+      - "SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver"
       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
     ports:
       - "8110:8110"
@@ -39,9 +61,15 @@ services:
   customer-management-backend:
     build: customer-management-backend
     image: lakesidemutual/customer-management-backend
+    restart: on-failure
     depends_on:
+      - postgres
       - customer-core
     environment:
+      - "SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/customermanagement"
+      - "SPRING_DATASOURCE_USERNAME=lakeside"
+      - "SPRING_DATASOURCE_PASSWORD=lakeside"
+      - "SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver"
       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
     ports:
@@ -62,9 +90,15 @@ services:
   policy-management-backend:
     build: policy-management-backend
     image: lakesidemutual/policy-management-backend
+    restart: on-failure
     depends_on:
+      - postgres
       - customer-core
     environment:
+      - "SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/policymanagement"
+      - "SPRING_DATASOURCE_USERNAME=lakeside"
+      - "SPRING_DATASOURCE_PASSWORD=lakeside"
+      - "SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver"
       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"
     ports:
@@ -85,10 +119,16 @@ services:
   customer-self-service-backend:
     build: customer-self-service-backend
     image: lakesidemutual/customer-self-service-backend
+    restart: on-failure
     depends_on:
+      - postgres
       - customer-core
       - policy-management-backend
     environment:
+      - "SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/customerselfservice"
+      - "SPRING_DATASOURCE_USERNAME=lakeside"
+      - "SPRING_DATASOURCE_PASSWORD=lakeside"
+      - "SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver"
       - "CUSTOMERCORE_BASEURL=http://customer-core:8110"
       - "POLICYMANAGEMENT_TCPBROKERBINDADDRESS=tcp://policy-management-backend:61616"
       - "SPRING_BOOT_ADMIN_CLIENT_URL=http://spring-boot-admin:9000"

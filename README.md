@@ -78,15 +78,44 @@ consult the README of the corresponding component:
 
 ## Docker
 
-All projects come with Dockerfiles that can be used to run the services as Docker containers. The [docker-compose.yml](./docker-compose.yml) builds and starts all applications in a single command. See the [docker-compose.yml](./docker-compose.yml) for more information. Note that building the images takes some time (without caches, our most recent build took 6 minutes on a development machine).
+All projects come with Dockerfiles that can be used to run the services as Docker containers. The [docker-compose.yml](./docker-compose.yml) builds and starts all applications, and their PostgreSQL database, in a single command:
+
+```sh
+docker compose up --build -d
+```
+
+With Podman, run `podman compose up --build -d` instead. Note that building the images takes some time: without caches, a recent build took about 6 minutes on a development machine.
+
+Once started, the frontends answer on ports 3000, 3010 and 3020, and the backends serve their OpenAPI contract on `/v3/api-docs` (for instance [http://localhost:8110/v3/api-docs](http://localhost:8110/v3/api-docs)). The sign-in page of the Customer Self-Service frontend, on port 3000, offers a demo account.
+
+To stop everything and remove the containers with the volumes they created, the database's included:
+
+```sh
+docker compose down -v
+```
 
 ## Data Stores
 
-Each backend service has its own data store. The Spring-JPA based applications all use the H2 relational database. By default, all data will be lost during restarts, please see the individual README files to enable durable persistency. The backend services also contain the H2 Console to browse the database. It can be found at `/console`. For example, for the Customer Core, the address is [http://localhost:8110/console](http://localhost:8110/console).
+Each backend service has its own data store. With [docker-compose.yml](./docker-compose.yml), the Spring-JPA based backends keep their data in a PostgreSQL 16 container, one database per service: `customercore`, `customerselfservice`, `customermanagement` and `policymanagement`, which [postgres/init.sql](./postgres/init.sql) creates on the first start. The container is exposed on port 5433 of the host, as `postgresql://lakeside:lakeside@localhost:5433/<database>` — demo values for a local machine only. Each backend recreates its tables and reloads its sample data every time it starts, so every start begins from the same data: nothing written before a restart is kept.
+
+Started without Docker, the backends use the H2 relational database, and all data is lost during restarts; please see the individual README files to enable durable persistency. The backend services also contain the H2 Console to browse the database. It can be found at `/console`. For example, for the Customer Core, the address is [http://localhost:8110/console](http://localhost:8110/console).
 
 ## Frequently Asked Questions and Troubleshooting
 
 See our [FAQ](./FAQ.md) for more information on running the applications and the [IDE instructions](./IDE_INSTRUCTIONS.md) page to get started with IntelliJ IDEA, Eclipse and Visual Studio Code.
+
+## Changes in this fork
+
+This repository is a fork of the original Lakeside Mutual sample application, taken at its commit `357ca2d`, so that it still builds and runs, and keeps its data in PostgreSQL. Lakeside Mutual is a third-party, fictitious company, and the application stays under the Eclipse Public License v 2.0. The changes on top of that commit:
+
+| Files | Change | Why |
+|---|---|---|
+| The `Dockerfile` of `customer-core`, `customer-management-backend`, `customer-self-service-backend`, `policy-management-backend` and `spring-boot-admin` | Build and run on `eclipse-temurin:21-jdk` instead of `openjdk:21-slim-buster`. | The `openjdk:21-slim-buster` image is no longer published: no Java service could be built. |
+| The `pom.xml` of the four Spring-JPA backends | Remove the `jcenter.bintray.com` repository. | That repository is shut down: a build without a local Maven cache failed to resolve dependencies through it. |
+| The `pom.xml` of the four Spring-JPA backends | Add the PostgreSQL driver at runtime. | The backends connect to PostgreSQL when started with Docker. |
+| `docker-compose.yml`, `postgres/init.sql` | Add a PostgreSQL 16 container with one database per backend, point each backend at its database, and restart a backend that fails while the database starts. | The data of the backends can be read from outside the containers, which an in-memory database does not allow. |
+
+A workflow, [start](.github/workflows/start.yml), builds every image from scratch, starts the application, checks that its frontends, its contracts and its databases answer, then stops it and removes its volumes, on every pull request.
 
 ## License
 
