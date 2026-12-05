@@ -111,6 +111,7 @@ This repository is a fork of the original Lakeside Mutual sample application, ta
 | Files | Change | Why |
 |---|---|---|
 | The `Dockerfile` of `customer-core`, `customer-management-backend`, `customer-self-service-backend`, `policy-management-backend` and `spring-boot-admin` | Build and run on `eclipse-temurin:21-jdk` instead of `openjdk:21-slim-buster`. | The `openjdk:21-slim-buster` image is no longer published: no Java service could be built. |
+| The `pom.xml` of the four Spring-JPA backends | Remove the `jcenter.bintray.com` repository. | That repository is shut down: a build without a local Maven cache failed to resolve dependencies through it. |
 | The `pom.xml` of the four Spring-JPA backends | Add the PostgreSQL driver at runtime. | The backends connect to PostgreSQL when started with Docker. |
 | `docker-compose.yml`, `postgres/init.sql` | Add a PostgreSQL 16 container with one database per backend, point each backend at its database, and restart a backend that fails while the database starts. | The data of the backends can be read from outside the containers, which an in-memory database does not allow. |
 
